@@ -592,8 +592,7 @@ final class Amino_LLMS {
             return;
         }
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- All form fields are sanitized by clean_settings() before use.
-        $input = isset($_POST['amino_llms']) && is_array($_POST['amino_llms'])
-            ? wp_unslash($_POST['amino_llms']) : [];
+        $input = isset($_POST['amino_llms']) && is_array($_POST['amino_llms']) ? wp_unslash($_POST['amino_llms']) : [];
         wp_send_json_success(self::draft_preview($input));
     }
 
