@@ -22,7 +22,7 @@ A clear, human-guided llms.txt for WordPress. Automatic, Manual and Hybrid modes
 * Preview saved Markdown and test unsaved changes before publishing anything to /llms.txt.
 * Avoid private, draft, password-protected and commonly marked noindex content.
 * Save and restore the previous settings.
-* No file writes, external API keys, remote calls or telemetry.
+* No file writes, external API keys, third-party API calls or telemetry. The optional administrator-triggered delivery diagnostic makes an HTTP request to your own site's /llms.txt endpoint, without following redirects.
 
 **Lightweight delivery:** The document is served through the WordPress rewrite system. No writable server-root directory or scheduled jobs are necessary.
 
@@ -44,7 +44,7 @@ If an older physical llms.txt exists, first copy its contents to a safe location
 
 = Does it send my content to an AI service? =
 
-No. Generation uses only WordPress content and configuration on your server.
+No. Generation uses only WordPress content and configuration on your server. The optional delivery diagnostic requests your own public endpoint to check its HTTP response; it does not send content to an AI service.
 
 = Does llms.txt guarantee better AI search visibility? =
 

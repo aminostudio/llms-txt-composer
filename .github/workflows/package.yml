@@ -47,7 +47,18 @@ jobs:
           cp plugin/llms-txt-composer/llms-txt-composer.php plugin/llms-txt-composer/readme.txt plugin/llms-txt-composer/uninstall.php dist/llms-txt-composer/
           cp -R plugin/llms-txt-composer/assets dist/llms-txt-composer/
           cp LICENSE dist/llms-txt-composer/LICENSE
-          (cd dist && zip -qr llms-txt-composer-${{ steps.version.outputs.value }}.zip llms-txt-composer)
+          # Normalize archive metadata and ordering; store files without compressor variance.
+          export TZ=UTC LC_ALL=C
+          find dist/llms-txt-composer -type d -exec chmod 0755 {} +
+          find dist/llms-txt-composer -type f -exec chmod 0644 {} +
+          find dist/llms-txt-composer -exec touch -t 200001010000.00 {} +
+          (
+            cd dist
+            find llms-txt-composer -type f | sort | zip -X -0 -q llms-txt-composer-${{ steps.version.outputs.value }}.zip -@
+            find llms-txt-composer -type f | sort | zip -X -0 -q reproducibility-check.zip -@
+            cmp llms-txt-composer-${{ steps.version.outputs.value }}.zip reproducibility-check.zip
+            rm reproducibility-check.zip
+          )
           unzip -l dist/llms-txt-composer-${{ steps.version.outputs.value }}.zip
           unzip -t "dist/llms-txt-composer-${{ steps.version.outputs.value }}.zip"
           test "$(unzip -Z1 dist/llms-txt-composer-${{ steps.version.outputs.value }}.zip | grep -c 'llms-txt-composer/llms-txt-composer.php')" -eq 1
