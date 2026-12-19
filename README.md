@@ -4,13 +4,13 @@
 
 **Your website, clearly understood.**
 
-**v2.0.0-alpha.2** adds unsaved Markdown preview and validation to the v2 ordered editorial highlights. Existing v1.3 settings are retained. This is an experimental LAB candidate, not a public stable release.
+**v2.0.0-beta.2** is the LAB build for WordPress 7.2 compatibility testing. It retains unsaved Markdown previews, ordered editorial highlights and existing v1.3 settings. Public release is pending validation.
 
 LLMs.txt Composer is an independent, lightweight WordPress plugin for publishing a human-guided `llms.txt` in Markdown. **Automatic, Manual, and Hybrid** modes let site owners explain what matters rather than dumping a complete XML sitemap.
 
 **No external AI service. No telemetry. No server-root file writes.**
 
-## Features in the 1.3.0 beta candidate
+## Features
 
 - Automatic mode: site identity and links to recently published public content.
 - Manual mode: complete Markdown authoring in the WordPress admin.
@@ -29,18 +29,18 @@ LLMs.txt Composer is an independent, lightweight WordPress plugin for publishing
 CI builds a versioned WordPress ZIP from the plugin header/readme (plus a verified SHA-256 manifest). GitHub Actions runs on PRs and `main` only, avoiding duplicate feature-branch jobs. Automatic GitHub release publication remains disabled; publishing and WordPress.org submission require an explicit release decision.
 
 
-Installable ZIPs are built by [GitHub Actions](.github/workflows/package.yml) and retained as workflow artifacts. Approved public releases can be published separately on [GitHub Releases](https://github.com/aminostudio/llms-txt-composer/releases); the 1.3.0 beta is **not** auto-published.
+Installable ZIPs are retained as [GitHub Actions artifacts](.github/workflows/package.yml). Approved releases can be published separately on [GitHub Releases](https://github.com/aminostudio/llms-txt-composer/releases).
 
 ```bash
 php -l plugin/llms-txt-composer/llms-txt-composer.php
 php tests/portable.php
 ```
 
-CI also runs WordPress Plugin Check and an HTTP smoke test against a disposable WordPress instance. See [the v1.3 LAB acceptance checklist](docs/LAB-QA-v1.3.0-beta.1.md) before staging or distributing the beta. See [ROADMAP.md](ROADMAP.md) for remaining work and [SECURITY.md](SECURITY.md) for reporting.
+CI also runs WordPress Plugin Check and an HTTP smoke test against a disposable WordPress instance. Use the [v2 LAB preview checklist](docs/LAB-QA-v2.0.0-alpha.2.md) to verify the retained preview functionality. See [ROADMAP.md](ROADMAP.md) for remaining work and [SECURITY.md](SECURITY.md) for reporting.
 
-### v2.0 alpha upgrade behavior
+### v2.0 upgrade behavior
 
-Version 2.0 keeps `llms_txt_composer_settings`, the ordered `highlight_ids` field and all existing editor modes. The new optional `featured_descriptions` map only adds text next to valid published featured links. Existing v1.3 sites require no destructive migration or database rename. Do not enable the alpha outside LAB before testing the save, preview and restore cycle.
+Version 2.0 keeps `llms_txt_composer_settings`, the ordered `highlight_ids` field and all existing editor modes. The optional `featured_descriptions` map adds text next to valid published featured links. Existing v1.3 sites require no destructive migration or database rename. Test the save, preview and restore cycle in LAB.
 
 ### Rename and safe migration from Amino LLMS 1.2.1
 
@@ -52,7 +52,7 @@ The site-specific legacy implementation lives at `plugin/amino-llms-dynamic/`. I
 
 ### Honest limitations
 
-This is the first minimal stable GitHub build, not yet an approved WordPress.org listing. Test it on staging before submitting or deploying to production. The editor currently uses a comma-separated field for highlighted IDs. More sophisticated content search and multilingual settings are future improvements, not release blockers.
+This beta is pending LAB acceptance and WordPress.org review. Verify public delivery with the site's actual cache, rewrite rules and other plugins before deployment.
 
 An `llms.txt` is a [community-proposed discovery format](https://llmstxt.org/). It does not guarantee citations, AI search placement or model ingestion.
 

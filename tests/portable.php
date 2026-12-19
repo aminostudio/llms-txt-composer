@@ -96,7 +96,8 @@ function wp_unslash($value) {return $value;}
 function wp_send_json_success($data): void {$GLOBALS['ajax_result'] = ['success' => true, 'data' => $data];}
 function wp_send_json_error($data, $code = 400): void {$GLOBALS['ajax_result'] = ['success' => false, 'data' => $data, 'code' => $code];}
 
-require dirname(__DIR__) . '/plugin/llms-txt-composer/llms-txt-composer.php';
+$plugin_file = dirname(__DIR__) . '/plugin/llms-txt-composer/llms-txt-composer.php';
+require $plugin_file;
 
 $checks = 0;
 function __($text, $domain = ''): string {return (string) $text;}
@@ -168,12 +169,24 @@ check(get_option('llms_txt_composer_settings', false) === $original_settings &&
 unset($_POST['amino_llms']);
 
 
+// Use the WordPress header as an independent expectation for the runtime version.
+$plugin_header = file_get_contents($plugin_file, false, null, 0, 8192);
+check(
+    is_string($plugin_header) && preg_match('/^[ \t]*\*[ \t]*Version:[ \t]*(\S+)[ \t]*\r?$/m', $plugin_header, $version_match) === 1,
+    'Plugin declares a non-empty Version header'
+);
 $public_ok = [
     'response' => ['code' => 200],
-    'headers' => ['content-type' => 'text/plain; charset=UTF-8', 'x-llms-txt-composer' => '2.0.0-alpha.2'],
+    'headers' => ['content-type' => 'text/plain; charset=UTF-8', 'x-llms-txt-composer' => $version_match[1]],
     'body' => "# LAB Preview\n\n## Main Pages\n",
 ];
 check(Amino_LLMS::assess_public_response($public_ok)['state'] === 'verified', 'Live probe confirms its own signed Markdown HTTP response');
+$wrong_version = $public_ok;
+$wrong_version['headers']['x-llms-txt-composer'] .= '.other';
+check(Amino_LLMS::assess_public_response($wrong_version)['state'] === 'intercepted', 'Valid Markdown with a different version is not verified');
+$unsigned = $public_ok;
+unset($unsigned['headers']['x-llms-txt-composer']);
+check(Amino_LLMS::assess_public_response($unsigned)['state'] === 'intercepted', 'Valid Markdown without a Composer header is not verified');
 $invalid_utf8 = $public_ok;
 $invalid_utf8['body'] = "# Valid heading\\n" . chr(255);
 check(Amino_LLMS::assess_public_response($invalid_utf8)['state'] === 'invalid', 'Signed response with invalid UTF-8 is not marked verified');
