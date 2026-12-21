@@ -31,7 +31,11 @@
   function ids() {
     return [...new Set(idsField.value.split(/[\s,]+/).filter((x) => /^[1-9]\d*$/.test(x)).map(Number))].slice(0, 10);
   }
+  let previewRevision = 0;
+  const linkReview = document.getElementById('al-link-review');
   function markPreviewDirty() {
+    previewRevision += 1;
+    if (linkReview) linkReview.textContent = cfg.previewDirty;
     const message = document.getElementById('al-preview-message');
     if (message) {
       message.textContent = cfg.previewDirty;
@@ -155,6 +159,7 @@
     editorForm.addEventListener('input', onEdit);
     editorForm.addEventListener('change', onEdit);
     draftButton.addEventListener('click', async () => {
+      const revision = previewRevision;
       draftButton.disabled = true;
       previewMessage.textContent = cfg.previewing;
       previewMessage.dataset.state = 'checking';
@@ -171,6 +176,8 @@
             typeof result.data.document !== 'string' ||
             typeof result.data.valid !== 'boolean' ||
             typeof result.data.bytes !== 'number') throw new Error('draft');
+        if (revision !== previewRevision) return;
+        if (linkReview) linkReview.textContent = result.data.audit;
         previewTarget.value = result.data.document;
         previewBytes.textContent = String(result.data.bytes);
         previewMessage.dataset.state = result.data.valid ? 'valid' : 'invalid';

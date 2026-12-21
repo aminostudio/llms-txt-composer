@@ -3,7 +3,7 @@
  * Plugin Name: LLMs.txt Composer
  * Plugin URI: https://github.com/aminostudio/llms-txt-composer
  * Description: An editorial llms.txt for WordPress, with automatic, manual and hybrid modes.
- * Version: 2.0.0-rc.1
+ * Version: 2.1.0-alpha.1
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: Amino Studio
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
  * Legacy site-specific v1.1 lives in a different directory and is not modified.
  */
 final class Amino_LLMS {
-    private const VERSION = '2.0.0-rc.1';
+    private const VERSION = '2.1.0-alpha.1';
     private const OPTION = 'llms_txt_composer_settings';
     private const PREVIOUS = 'llms_txt_composer_previous_settings';
     private const CACHE = 'llms_txt_composer_document_cache';
@@ -584,6 +584,118 @@ final class Amino_LLMS {
 
 
     /**
+     * Inventory inline Markdown destinations without following them.
+     * The preview is read-only. Query strings and credentials stay out of the report.
+     */
+    public static function link_audit(string $document): array {
+        $targets = [];
+        $fence = '';
+        $limited = strlen($document) > self::MAX_BYTES;
+        foreach (explode("\n", substr($document, 0, self::MAX_BYTES)) as $line => $text) {
+            if (preg_match('/^ {0,3}(`{3,}|~{3,})(.*)$/', $text, $marker)) {
+                if ($fence === '') {
+                    $fence = $marker[1];
+                } elseif (str_starts_with($marker[1], $fence) && trim($marker[2]) === '') {
+                    $fence = '';
+                }
+                continue;
+            }
+            if ($fence !== '') {
+                continue;
+            }
+            $text = preg_replace('/`[^`]*`/', '', $text);
+            preg_match_all('/(?<!!)\[[^\]\n]{0,512}\]\(\s*<?([^\s<>)]{1,2048})>?(?:\s+"[^"]*")?\s*\)/', $text, $matches);
+            foreach ($matches[1] as $target) {
+                if (isset($targets[$target])) {
+                    ++$targets[$target]['count'];
+                } elseif (count($targets) < 60) {
+                    $targets[$target] = ['line' => $line + 1, 'count' => 1];
+                } else {
+                    $limited = true;
+                }
+            }
+        }
+        $home = wp_parse_url(home_url('/'), -1);
+        $origin = static function (array $parts): string {
+            $scheme = strtolower($parts['scheme'] ?? '');
+            return $scheme . '://' . strtolower($parts['host'] ?? '') . ':' . ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
+        };
+        $results = [];
+        $lookups = [];
+        foreach ($targets as $target => $row) {
+            $target = (string) $target;
+            $url = str_starts_with($target, '/') && !str_starts_with($target, '//')
+                ? $home['scheme'] . '://' . $home['host'] . (isset($home['port']) ? ':' . $home['port'] : '') . $target : $target;
+            $parts = wp_parse_url($url, -1);
+            $state = 'unverified';
+            $path = $parts['path'] ?? '';
+            if (!is_array($parts) || isset($parts['user']) || isset($parts['pass']) || str_contains($target, '\\')) {
+                $state = 'review';
+            } elseif (str_starts_with($target, '#')) {
+                $state = 'fragment';
+            } elseif (!empty($parts['host']) && in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)) {
+                if ($origin($parts) !== $origin($home)) {
+                    $state = 'external';
+                } elseif (!isset($parts['query'])) {
+                    $base = explode('#', $url, 2)[0];
+                    if (!isset($lookups[$base]) && count($lookups) < 30) {
+                        if (rtrim($base, '/') === rtrim(home_url('/'), '/')) {
+                            $lookups[$base] = 'home';
+                        } elseif (preg_match('/\.(pdf|docx?|pptx?|xlsx?|zip|png|jpe?g|webp)$/iD', $path)) {
+                            $lookups[$base] = attachment_url_to_postid($base) ? 'media' : 'media_review';
+                        } else {
+                            $id = url_to_postid($base);
+                            $post = $id ? get_post($id) : null;
+                            $lookups[$base] = !$post ? 'unverified' : (!self::allowed_post($post) ? 'excluded' :
+                                (get_permalink($post) === $base ? 'post' : 'canonical'));
+                        }
+                    }
+                    $state = $lookups[$base] ?? 'unverified';
+                    if (!isset($lookups[$base])) {
+                        $limited = true;
+                    }
+                }
+            }
+            $row['state'] = $state;
+            $row['anchor'] = isset($parts['fragment']);
+            $results[] = $row;
+        }
+        return ['rows' => $results, 'limited' => $limited];
+    }
+
+    private static function audit_summary(string $document): string {
+        $audit = self::link_audit($document);
+        $labels = [
+            'home' => __('Site home', 'llms-txt-composer'),
+            'post' => __('Published permalink', 'llms-txt-composer'),
+            'canonical' => __('Compare with the current permalink', 'llms-txt-composer'),
+            'media' => __('Media Library reference found', 'llms-txt-composer'),
+            'media_review' => __('File not matched in Media Library. Review the upload path.', 'llms-txt-composer'),
+            'excluded' => __('Review visibility or SEO exclusions', 'llms-txt-composer'),
+            'external' => __('Other origin, not checked', 'llms-txt-composer'),
+            'unverified' => __('Unverified link', 'llms-txt-composer'),
+            'review' => __('Review URL format or credentials', 'llms-txt-composer'),
+            'fragment' => __('Document fragment', 'llms-txt-composer'),
+        ];
+        $lines = [];
+        if ($audit['limited']) {
+            $lines[] = __('Partial report. Up to 60 targets and 30 local lookups.', 'llms-txt-composer');
+        }
+        foreach ($audit['rows'] as $row) {
+            $line = __('Line', 'llms-txt-composer') . ' ' . $row['line'] . ' · ' . $labels[$row['state']];
+            if ($row['anchor']) {
+                $line .= ' · ' . __('Check anchor manually', 'llms-txt-composer');
+            }
+            if ($row['count'] > 1) {
+                $line .= ' · ' . __('Repeated link', 'llms-txt-composer') . ' ×' . $row['count'];
+            }
+            $lines[] = $line;
+        }
+        return $lines ? implode("\n", $lines) : __('No inline Markdown links detected.', 'llms-txt-composer');
+    }
+
+
+    /**
      * Render a sanitized form draft without changing options, transients
      * or the public URL. Only published, eligible links are ever included.
      */
@@ -594,6 +706,7 @@ final class Amino_LLMS {
             'valid' => self::valid_document($document),
             'document' => $document,
             'bytes' => strlen($document),
+            'audit' => self::audit_summary($document),
         ];
     }
 
@@ -749,6 +862,9 @@ final class Amino_LLMS {
         }
         echo '</div><div class="llms-txt-composer-panel"><h2>' . esc_html__('Markdown preview', 'llms-txt-composer') . '</h2><p>' . esc_html__('Preview of your last saved settings. Save changes to update the public endpoint.', 'llms-txt-composer') . '</p>';
         echo '<p id="al-preview-message" class="description" role="status" aria-live="polite">' . esc_html__('Showing last saved settings; use Preview unsaved changes to inspect edits safely.', 'llms-txt-composer') . '</p>';
+        echo '<details class="llms-link-review"><summary>' . esc_html__('Review links in this preview', 'llms-txt-composer') . '</summary>';
+        echo '<p>' . esc_html__('Local WordPress references only. No HTTP requests. Line numbers refer to the Markdown below. Unmatched files may still be reachable.', 'llms-txt-composer') . '</p>';
+        echo '<pre id="al-link-review" tabindex="0">' . esc_html(self::audit_summary($preview)) . '</pre></details>';
         echo '<textarea id="al-markdown-preview" class="widefat llms-txt-composer-mono" rows="24" readonly aria-label="' . esc_attr__('Markdown preview', 'llms-txt-composer') . '">' . esc_textarea($preview) . '</textarea>';
         echo '<p class="description"><span id="al-preview-bytes">' . esc_html(number_format_i18n(strlen($preview))) . '</span> bytes · <a href="' . esc_url(home_url('/llms.txt')) . '" target="_blank" rel="noopener noreferrer">' . esc_html__('View public llms.txt', 'llms-txt-composer') . '</a></p>';
         echo '<p class="description">' . esc_html__('llms.txt is a discovery format, not a guarantee of AI indexing or citations.', 'llms-txt-composer') . '</p></div></div></div>';

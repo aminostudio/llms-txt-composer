@@ -4,7 +4,7 @@
 
 **Your website, clearly understood.**
 
-**v2.0.0-rc.1** checks the public Markdown against saved settings and refreshes the cache after permalink and front page changes. It retains unsaved Markdown previews, ordered editorial highlights and existing v1.3 settings. Public release is pending validation.
+**v2.1.0-alpha.1** adds local link review to saved and unsaved previews in all modes. Inspect up to 60 distinct inline Markdown targets with 30 local lookups. Review unmatched media, repeated targets, changed permalinks and publication exclusions by line number. No remote link checks, anchor resolution, automatic edits or availability guarantees. Reference-style links and complex nested Markdown are outside this first pass. Development only.
 
 LLMs.txt Composer is an independent, lightweight WordPress plugin for publishing a human-guided `llms.txt` in Markdown. **Automatic, Manual, and Hybrid** modes let site owners explain what matters rather than dumping a complete XML sitemap.
 
