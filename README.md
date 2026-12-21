@@ -4,7 +4,7 @@
 
 **Your website, clearly understood.**
 
-**v2.0.0-beta.2** is the LAB build for WordPress 7.2 compatibility testing. It retains unsaved Markdown previews, ordered editorial highlights and existing v1.3 settings. Public release is pending validation.
+**v2.0.0-rc.1** checks the public Markdown against saved settings and refreshes the cache after permalink and front page changes. It retains unsaved Markdown previews, ordered editorial highlights and existing v1.3 settings. Public release is pending validation.
 
 LLMs.txt Composer is an independent, lightweight WordPress plugin for publishing a human-guided `llms.txt` in Markdown. **Automatic, Manual, and Hybrid** modes let site owners explain what matters rather than dumping a complete XML sitemap.
 

@@ -64,6 +64,10 @@ jobs:
           curl -fsS http://localhost:8880/llms.txt -o /tmp/amino-manual.txt
           grep -q '^# Manual Smoke' /tmp/amino-manual.txt
           grep -q '^## Resources' /tmp/amino-manual.txt
+          # A direct settings update must invalidate the already warm manual response.
+          wp-env run cli wp eval '$s = Amino_LLMS::settings(); $s["manual_markdown"] = "# Updated via options"; update_option("llms_txt_composer_settings", $s, false);'
+          curl -fsS http://localhost:8880/llms.txt -o /tmp/amino-updated.txt
+          grep -Fxq '# Updated via options' /tmp/amino-updated.txt
           wp-env run cli wp eval '$s = Amino_LLMS::settings(); $s["mode"] = "automatic"; update_option("llms_txt_composer_settings", $s, false); Amino_LLMS::invalidate();'
           curl -fsS http://localhost:8880/llms.txt -o /tmp/amino-automatic.txt
           grep -q '^## Main Pages' /tmp/amino-automatic.txt

@@ -3,7 +3,7 @@
  * Plugin Name: LLMs.txt Composer
  * Plugin URI: https://github.com/aminostudio/llms-txt-composer
  * Description: An editorial llms.txt for WordPress, with automatic, manual and hybrid modes.
- * Version: 2.0.0-beta.2
+ * Version: 2.0.0-rc.1
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: Amino Studio
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
  * Legacy site-specific v1.1 lives in a different directory and is not modified.
  */
 final class Amino_LLMS {
-    private const VERSION = '2.0.0-beta.2';
+    private const VERSION = '2.0.0-rc.1';
     private const OPTION = 'llms_txt_composer_settings';
     private const PREVIOUS = 'llms_txt_composer_previous_settings';
     private const CACHE = 'llms_txt_composer_document_cache';
@@ -52,6 +52,12 @@ final class Amino_LLMS {
         add_action('update_option_blogdescription', [__CLASS__, 'invalidate']);
         // The generated Home and permalink links depend on the site's public URL.
         add_action('update_option_home', [__CLASS__, 'invalidate']);
+        add_action('update_option_permalink_structure', [__CLASS__, 'invalidate']);
+        add_action('update_option_page_on_front', [__CLASS__, 'invalidate']);
+        add_action('update_option_show_on_front', [__CLASS__, 'invalidate']);
+        add_action('update_option_' . self::OPTION, [__CLASS__, 'invalidate']);
+        add_action('add_option_' . self::OPTION, [__CLASS__, 'invalidate']);
+        add_action('delete_option_' . self::OPTION, [__CLASS__, 'invalidate']);
     }
 
     public static function activate(): void {
@@ -429,8 +435,18 @@ final class Amino_LLMS {
         $body = (string) wp_remote_retrieve_body($response);
         if ($signature === self::VERSION && $status === 200 && $mime === 'text/plain' &&
             self::valid_document($body)) {
-            $state = 'verified';
-            $message = __('Composer serves public plain-text Markdown at /llms.txt.', 'llms-txt-composer');
+            // Compare with a fresh render of saved settings, never the transient or a draft.
+            $expected = self::render();
+            if (!self::valid_document($expected)) {
+                $state = 'invalid';
+                $message = __('The saved settings currently produce invalid Markdown. Review the saved document before checking the public copy again.', 'llms-txt-composer');
+            } elseif (str_replace("\r\n", "\n", $body) !== str_replace("\r\n", "\n", $expected)) {
+                $state = 'mismatch';
+                $message = __('The public document differs from the saved preview. Check page and CDN caches or filters that change output for visitors, then verify again.', 'llms-txt-composer');
+            } else {
+                $state = 'verified';
+                $message = __('The public /llms.txt matches the saved document.', 'llms-txt-composer');
+            }
         } elseif ($signature === self::VERSION) {
             $state = 'invalid';
             $message = __('Composer answered, but the public document is invalid. Review its saved content.', 'llms-txt-composer');
@@ -676,7 +692,7 @@ final class Amino_LLMS {
         }
         echo '</ul><p class="description">' . esc_html__('Local checks cannot confirm web server or CDN routing. Always open the public document and inspect its response.', 'llms-txt-composer') . '</p></section>';
         echo '<div class="llms-composer-live-probe"><button type="button" id="al-verify-public-route" class="button button-secondary">' . esc_html__('Verify actual public /llms.txt', 'llms-txt-composer') . '</button>';
-        echo '<p id="al-public-probe-status" aria-live="polite" role="status" class="description">' . esc_html__('Not checked yet. This tests the public URL without administrator cookies.', 'llms-txt-composer') . '</p></div>';
+        echo '<p id="al-public-probe-status" aria-live="polite" role="status" class="description">' . esc_html__('Compare the public URL with the saved document. Unsaved edits are excluded. The request sends no administrator cookies.', 'llms-txt-composer') . '</p></div>';
         echo '<div class="llms-txt-composer-meta"><span>' . esc_html__('Delivery:', 'llms-txt-composer') . ' <strong>' . esc_html__('Virtual /llms.txt', 'llms-txt-composer') . '</strong></span><span>' . esc_html__('Mode:', 'llms-txt-composer') . ' <strong>' . esc_html(ucfirst((string) $s['mode'])) . '</strong></span><span>v' . esc_html(self::VERSION) . '</span></div>';
         echo '<div class="llms-txt-composer-grid"><div class="llms-txt-composer-panel"><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="amino_llms_save">';
         wp_nonce_field('amino_llms_save');
