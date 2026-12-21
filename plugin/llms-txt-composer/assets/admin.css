@@ -34,6 +34,7 @@
 .llms-composer-live-probe p{margin:8px 0 0}
 #al-public-probe-status[data-state="verified"]{color:#117c5f}
 #al-public-probe-status[data-state="intercepted"],
+#al-public-probe-status[data-state="mismatch"],
 #al-public-probe-status[data-state="invalid"],
 #al-public-probe-status[data-state="unreachable"]{color:#8e5213}
 

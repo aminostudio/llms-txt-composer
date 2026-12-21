@@ -4,7 +4,7 @@ Tags: llms-txt, markdown, ai, content
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 2.0.0-beta.2
+Stable tag: 2.0.0-rc.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,6 +63,10 @@ Yes, publicly registered post types appear as options. The administrator control
 No. LLMs.txt Composer is independent. Disable other llms.txt generators to avoid URL conflicts.
 
 == Changelog ==
+
+= 2.0.0-rc.1 =
+* Compare the public Markdown with a fresh rendering of saved settings. Flag different content even when the version header matches.
+* Refresh cached links when permalinks, front page options or Composer settings change outside the editor.
 
 = 2.0.0-beta.2 =
 * Update WordPress 7.2 compatibility metadata for LAB validation. No functional changes.

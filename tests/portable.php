@@ -178,9 +178,23 @@ check(
 $public_ok = [
     'response' => ['code' => 200],
     'headers' => ['content-type' => 'text/plain; charset=UTF-8', 'x-llms-txt-composer' => $version_match[1]],
-    'body' => "# LAB Preview\n\n## Main Pages\n",
+    'body' => "# Old configuration\n",
 ];
 check(Amino_LLMS::assess_public_response($public_ok)['state'] === 'verified', 'Live probe confirms its own signed Markdown HTTP response');
+$crlf = $public_ok;
+$crlf['body'] = "# Old configuration\r\n";
+check(Amino_LLMS::assess_public_response($crlf)['state'] === 'verified', 'CRLF transport differences are harmless');
+$stale = $public_ok;
+$stale['body'] .= "Previously published text\n";
+set_transient('llms_txt_composer_document_cache', $stale['body'], 300);
+$result = Amino_LLMS::assess_public_response($stale);
+check($result['state'] === 'mismatch', 'A stale signed response cannot verify itself through the transient');
+check(!str_contains(json_encode($result), 'Previously published text'), 'The probe does not return the response body');
+check(get_transient('llms_txt_composer_document_cache') === $stale['body'], 'The diagnostic leaves the transient untouched');
+Amino_LLMS::invalidate();
+$GLOBALS['options']['llms_txt_composer_settings']['manual_markdown'] = 'Missing heading';
+check(Amino_LLMS::assess_public_response($public_ok)['state'] === 'invalid', 'An old valid response does not hide invalid saved settings');
+$GLOBALS['options']['llms_txt_composer_settings'] = $original_settings;
 $wrong_version = $public_ok;
 $wrong_version['headers']['x-llms-txt-composer'] .= '.other';
 check(Amino_LLMS::assess_public_response($wrong_version)['state'] === 'intercepted', 'Valid Markdown with a different version is not verified');
@@ -395,6 +409,15 @@ check(!Amino_LLMS::valid_document("# Title\n" . chr(255)), 'Invalid UTF-8 reject
 check(!Amino_LLMS::valid_document('# Title' . str_repeat('x', 140000)), 'Oversized document rejected');
 
 update_option('llms_txt_composer_settings', $hybrid);
+foreach (['update_option_permalink_structure', 'update_option_show_on_front', 'update_option_page_on_front',
+          'update_option_llms_txt_composer_settings', 'add_option_llms_txt_composer_settings', 'delete_option_llms_txt_composer_settings'] as $hook) {
+    Amino_LLMS::current_document();
+    check(isset($GLOBALS['actions'][$hook]), $hook . ' is registered');
+    foreach ($GLOBALS['actions'][$hook] as $callback) {
+        $callback();
+    }
+    check(false === get_transient('llms_txt_composer_document_cache'), $hook . ' clears cached links');
+}
 $first = Amino_LLMS::current_document();
 check($first === $doc, 'Public document generated from settings');
 check($GLOBALS['transients']['llms_txt_composer_document_cache'] === $doc, 'Document cached');
