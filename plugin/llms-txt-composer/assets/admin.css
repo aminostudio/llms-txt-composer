@@ -43,3 +43,7 @@
 #al-preview-message[data-state="invalid"]{color:#a14629}
 #al-preview-message[data-state="dirty"]{color:#74508b}
 #al-preview-draft[disabled]{opacity:.66}
+
+.llms-link-review { margin: 12px 0; padding: 12px 14px; background: #f7f5fc; border: 1px solid #ded9ec; border-radius: 6px; }
+.llms-link-review summary { font-weight: 600; cursor: pointer; color: #473368; }
+#al-link-review { margin: 0; max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.8; }

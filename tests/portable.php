@@ -108,6 +108,15 @@ function is_wp_error($response): bool {return $response instanceof WP_Error;}
 function wp_remote_retrieve_response_code($response): int {return (int) ($response['response']['code'] ?? 0);}
 function wp_remote_retrieve_header($response, $name): string {return (string) ($response['headers'][strtolower($name)] ?? '');}
 function wp_remote_retrieve_body($response): string {return (string) ($response['body'] ?? '');}
+function attachment_url_to_postid($url): int {
+    ++$GLOBALS['media_calls'];
+    return $url === 'https://example.test/2026/guide.pdf' ? 42 : 0;
+}
+function url_to_postid($url): int {
+    return ['https://example.test/investigation/' => 1, 'https://example.test/old/' => 1,
+        'https://example.test/private/' => 5, 'https://example.test/yoast-hidden/' => 4][$url] ?? 0;
+}
+$GLOBALS['media_calls'] = 0;
 function wp_safe_remote_get($url, $args = []): array {
     $GLOBALS['probe_args'] = ['url' => $url, 'options' => $args];
     return $GLOBALS['probe_response'] ?? ['response' => ['code' => 200], 'headers' => [], 'body' => ''];
@@ -138,6 +147,32 @@ $defaults = Amino_LLMS::defaults();
 check($defaults['mode'] === 'hybrid', 'Hybrid is the default');
 check($defaults['post_types'] === ['page', 'post'], 'Pages and posts are included by default');
 
+$audit_fixture = <<<'MD'
+# Resources
+[PDF](/2026/guide.pdf)
+[Again](/2026/guide.pdf)
+[Old PDF](/2024/guide.pdf)
+[Article](/investigation/#team)
+[Former address](/old/)
+[Other](https://elsewhere.test/2026/guide.pdf)
+[Private](/private/)
+[SEO](/yoast-hidden/)
+[Query](/somewhere?token=secret)
+[Credentials](https://user:secret@example.test/a)
+[Anchor](#here)
+![Image](/skip.jpg)
+~~~
+[Code](/ignored/)
+~~~
+MD;
+$audit = Amino_LLMS::link_audit($audit_fixture);
+check(array_column($audit['rows'], 'state') === ['media','media_review','post','canonical','external','excluded','excluded','unverified','review','fragment'], 'Local review separates media, SEO exclusions, unknown links and manual reviews');
+check($audit['rows'][0]['count'] === 2 && $audit['rows'][0]['line'] === 2 && $GLOBALS['media_calls'] === 2, 'Repeated media are resolved once and retain the first source line');
+check($audit['rows'][2]['anchor'] && !str_contains(json_encode($audit), 'secret'), 'Report flags fragments and omits credentials and query values');
+$many = implode("\n", array_map(static fn($n) => "[Item](/item-$n/)", range(1, 70)));
+$limited = Amino_LLMS::link_audit($many);
+check($limited['limited'] && count($limited['rows']) === 60, 'Long reports are bounded and disclosed');
+check(!isset($GLOBALS['probe_args']), 'Link inventory never probes URLs');
 $original_settings = get_option('llms_txt_composer_settings', false);
 $original_transients = $GLOBALS['transients'];
 $good_draft = Amino_LLMS::draft_preview([
@@ -147,6 +182,7 @@ $good_draft = Amino_LLMS::draft_preview([
     'highlight_ids' => '',
 ]);
 check($good_draft['valid'] && str_starts_with($good_draft['document'], '# Draft Preview Only'), 'Unsaved manual draft is rendered on demand');
+check(str_contains($good_draft['audit'], 'Site home'), 'Unsaved preview includes local link review');
 check($good_draft['bytes'] === strlen($good_draft['document']), 'Draft byte count reports actual UTF-8 output size');
 $bad_draft = Amino_LLMS::draft_preview(['mode' => 'manual', 'manual_markdown' => 'Draft without heading']);
 check(!$bad_draft['valid'], 'Unsaved invalid manual draft is rejected before publication');
